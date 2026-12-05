@@ -1,0 +1,50 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts get rollout webapp-canary -n rollouts-canary
+Name:            webapp-canary
+Namespace:       rollouts-canary
+Status:          ✔ Healthy
+Strategy:        Canary
+  Step:          8/8
+  SetWeight:     100
+  ActualWeight:  100
+Images:          argoproj/rollouts-demo:blue (stable)
+Replicas:
+  Desired:       5
+  Current:       5
+  Updated:       5
+  Ready:         5
+  Available:     5
+
+NAME                                       KIND        STATUS     AGE  INFO
+⟳ webapp-canary                            Rollout     ✔ Healthy  31s  
+└──# revision:1                                                        
+   └──⧉ webapp-canary-57c5d5cb9f           ReplicaSet  ✔ Healthy  31s  stable
+      ├──□ webapp-canary-57c5d5cb9f-27p5h  Pod         ✔ Running  31s  ready:1/1
+      ├──□ webapp-canary-57c5d5cb9f-99z2l  Pod         ✔ Running  31s  ready:1/1
+      ├──□ webapp-canary-57c5d5cb9f-fznps  Pod         ✔ Running  31s  ready:1/1
+      ├──□ webapp-canary-57c5d5cb9f-hpsdw  Pod         ✔ Running  31s  ready:1/1
+      └──□ webapp-canary-57c5d5cb9f-qflqq  Pod         ✔ Running  31s  ready:1/1
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-canary/color 2>/dev/null || echo error; echo; done | sort | uniq -c'
+    100 "blue"
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts get rollout webapp-bluegreen -n rollouts-bluegreen
+Name:            webapp-bluegreen
+Namespace:       rollouts-bluegreen
+Status:          ✔ Healthy
+Strategy:        BlueGreen
+Images:          argoproj/rollouts-demo:blue (stable, active)
+Replicas:
+  Desired:       3
+  Current:       3
+  Updated:       3
+  Ready:         3
+  Available:     3
+
+NAME                                          KIND        STATUS     AGE  INFO
+⟳ webapp-bluegreen                            Rollout     ✔ Healthy  33s  
+└──# revision:1                                                           
+   └──⧉ webapp-bluegreen-6b8b8bfd8d           ReplicaSet  ✔ Healthy  33s  stable,active
+      ├──□ webapp-bluegreen-6b8b8bfd8d-csngq  Pod         ✔ Running  33s  ready:1/1
+      ├──□ webapp-bluegreen-6b8b8bfd8d-pnjx7  Pod         ✔ Running  33s  ready:1/1
+      └──□ webapp-bluegreen-6b8b8bfd8d-s56dm  Pod         ✔ Running  33s  ready:1/1
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-bluegreen-active.rollouts-bluegreen/color 2>/dev/null || echo error; echo; done | sort | uniq -c'
+    100 "blue"
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

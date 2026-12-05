@@ -1,0 +1,45 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git revert --no-edit HEAD
+[main 7dfd104] Revert "Blue-Green: nueva version v2 (rollouts-demo:green)"
+ Date: Sat Dec 5 16:08:13 2026 -0500
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git push origin main
+To https://github.com/EduSalazar0/k8s-grafana-deployment-replicaset.git
+   9ad86cb..7dfd104  main -> main
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd annotate applications.argoproj.io rollouts-bluegreen argocd.argoproj.io/refresh=normal --overwrite
+application.argoproj.io/rollouts-bluegreen annotated
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd get applications.argoproj.io rollouts-bluegreen -o wide
+NAME                 SYNC STATUS   HEALTH STATUS   REVISION                                   PROJECT
+rollouts-bluegreen   Synced        Healthy         7dfd104eca5a5d0710afeabc5b4589c8e7e90133   default
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts get rollout webapp-bluegreen -n rollouts-bluegreen
+Name:            webapp-bluegreen
+Namespace:       rollouts-bluegreen
+Status:          ✔ Healthy
+Strategy:        BlueGreen
+Images:          argoproj/rollouts-demo:blue (stable, active)
+                 argoproj/rollouts-demo:green
+Replicas:
+  Desired:       3
+  Current:       6
+  Updated:       3
+  Ready:         3
+  Available:     3
+
+NAME                                          KIND        STATUS     AGE    INFO
+⟳ webapp-bluegreen                            Rollout     ✔ Healthy  17m    
+├──# revision:3                                                             
+│  └──⧉ webapp-bluegreen-6b8b8bfd8d           ReplicaSet  ✔ Healthy  17m    stable,active
+│     ├──□ webapp-bluegreen-6b8b8bfd8d-csngq  Pod         ✔ Running  17m    ready:1/1
+│     ├──□ webapp-bluegreen-6b8b8bfd8d-pnjx7  Pod         ✔ Running  17m    ready:1/1
+│     └──□ webapp-bluegreen-6b8b8bfd8d-s56dm  Pod         ✔ Running  17m    ready:1/1
+└──# revision:2                                                             
+   └──⧉ webapp-bluegreen-68cd79cf9            ReplicaSet  ✔ Healthy  2m13s  delay:4m51s
+      ├──□ webapp-bluegreen-68cd79cf9-5lm9b   Pod         ✔ Running  2m13s  ready:1/1
+      ├──□ webapp-bluegreen-68cd79cf9-745ll   Pod         ✔ Running  2m13s  ready:1/1
+      └──□ webapp-bluegreen-68cd79cf9-b4fsc   Pod         ✔ Running  2m13s  ready:1/1
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-bluegreen get svc -o custom-columns=SERVICE:.metadata.name,SELECTOR:.spec.selector
+SERVICE                    SELECTOR
+webapp-bluegreen-active    map[app:webapp-bluegreen rollouts-pod-template-hash:6b8b8bfd8d]
+webapp-bluegreen-preview   map[app:webapp-bluegreen rollouts-pod-template-hash:6b8b8bfd8d]
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-bluegreen-active.rollouts-bluegreen/color 2>/dev/null || printf error; echo; done | sort | uniq -c'
+    100 "blue"
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

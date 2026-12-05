@@ -1,0 +1,15 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> minikube status -p taller
+taller
+type: Control Plane
+host: Running
+kubelet: Running
+apiserver: Running
+kubeconfig: Configured
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl get nodes -o wide
+NAME     STATUS   ROLES           AGE   VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION                               CONTAINER-RUNTIME
+taller   Ready    control-plane   44m   v1.37.0   192.168.58.2   <none>        Debian GNU/Linux 12 (bookworm)   5.15.167.4-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts version --short
+kubectl-argo-rollouts: v1.10.2+be8a622
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd get deploy argocd-server -o jsonpath="{.spec.template.spec.containers[0].image}{'\n'}"
+quay.io/argoproj/argocd:v3.6.4
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

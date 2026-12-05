@@ -1,0 +1,24 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git diff gitops/rollouts/canary/rollout.yml
+diff --git a/gitops/rollouts/canary/rollout.yml b/gitops/rollouts/canary/rollout.yml
+index 87c343b..9807dec 100644
+--- a/gitops/rollouts/canary/rollout.yml
++++ b/gitops/rollouts/canary/rollout.yml
+@@ -28,7 +28,7 @@ spec:
+       containers:
+         - name: webapp
+           # v1 = blue, v2 = green. Cambiar esta línea en Git inicia un despliegue progresivo.
+-          image: argoproj/rollouts-demo:green
++          image: argoproj/rollouts-demo:bad-red
+           ports:
+             - name: http
+               containerPort: 8080
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git add gitops/rollouts/canary/rollout.yml
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git commit -m "Canary: version v3 defectuosa (rollouts-demo:bad-red) para simular una falla"
+[main 63fab4d] Canary: version v3 defectuosa (rollouts-demo:bad-red) para simular una falla
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git push origin main
+To https://github.com/EduSalazar0/k8s-grafana-deployment-replicaset.git
+   8ff42f6..63fab4d  main -> main
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd annotate applications.argoproj.io rollouts-canary argocd.argoproj.io/refresh=normal --overwrite
+application.argoproj.io/rollouts-canary annotated
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

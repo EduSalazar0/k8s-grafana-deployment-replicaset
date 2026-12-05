@@ -1,0 +1,24 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git diff gitops/rollouts/bluegreen/rollout.yml
+diff --git a/gitops/rollouts/bluegreen/rollout.yml b/gitops/rollouts/bluegreen/rollout.yml
+index e46726f..7e5da1b 100644
+--- a/gitops/rollouts/bluegreen/rollout.yml
++++ b/gitops/rollouts/bluegreen/rollout.yml
+@@ -28,7 +28,7 @@ spec:
+       containers:
+         - name: webapp
+           # v1 = blue, v2 = green. Cambiar esta línea en Git crea el entorno de vista previa.
+-          image: argoproj/rollouts-demo:blue
++          image: argoproj/rollouts-demo:green
+           ports:
+             - name: http
+               containerPort: 8080
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git add gitops/rollouts/bluegreen/rollout.yml
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git commit -m "Blue-Green: nueva version v2 (rollouts-demo:green)"
+[main 9ad86cb] Blue-Green: nueva version v2 (rollouts-demo:green)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git push origin main
+To https://github.com/EduSalazar0/k8s-grafana-deployment-replicaset.git
+   664bd34..9ad86cb  main -> main
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd annotate applications.argoproj.io rollouts-bluegreen argocd.argoproj.io/refresh=normal --overwrite
+application.argoproj.io/rollouts-bluegreen annotated
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

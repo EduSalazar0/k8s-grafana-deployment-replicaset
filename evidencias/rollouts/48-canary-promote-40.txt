@@ -1,0 +1,36 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts promote webapp-canary -n rollouts-canary
+rollout 'webapp-canary' promoted
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts get rollout webapp-canary -n rollouts-canary
+Name:            webapp-canary
+Namespace:       rollouts-canary
+Status:          ॥ Paused
+Message:         CanaryPauseStep
+Strategy:        Canary
+  Step:          3/8
+  SetWeight:     40
+  ActualWeight:  40
+Images:          argoproj/rollouts-demo:blue (stable)
+                 argoproj/rollouts-demo:green (canary)
+Replicas:
+  Desired:       5
+  Current:       5
+  Updated:       2
+  Ready:         5
+  Available:     5
+
+NAME                                       KIND        STATUS         AGE    INFO
+⟳ webapp-canary                            Rollout     ॥ Paused       5m42s  
+├──# revision:2                                                              
+│  └──⧉ webapp-canary-75d94cc454           ReplicaSet  ✔ Healthy      2m9s   canary
+│     ├──□ webapp-canary-75d94cc454-zl9rs  Pod         ✔ Running      2m9s   ready:1/1
+│     └──□ webapp-canary-75d94cc454-7k9p8  Pod         ✔ Running      16s    ready:1/1
+└──# revision:1                                                              
+   └──⧉ webapp-canary-57c5d5cb9f           ReplicaSet  ✔ Healthy      5m42s  stable
+      ├──□ webapp-canary-57c5d5cb9f-99z2l  Pod         ✔ Running      5m42s  ready:1/1
+      ├──□ webapp-canary-57c5d5cb9f-fznps  Pod         ◌ Terminating  5m42s  ready:1/1
+      ├──□ webapp-canary-57c5d5cb9f-hpsdw  Pod         ✔ Running      5m42s  ready:1/1
+      └──□ webapp-canary-57c5d5cb9f-qflqq  Pod         ✔ Running      5m42s  ready:1/1
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-canary/color 2>/dev/null || echo error; echo; done | sort | uniq -c'
+     66 "blue"
+     34 "green"
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

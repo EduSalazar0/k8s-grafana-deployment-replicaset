@@ -1,9 +1,10 @@
-# Kubernetes: Grafana con Deployment/ReplicaSet y GitOps con Argo CD
+# Kubernetes: Grafana con Deployment/ReplicaSet, GitOps con Argo CD y despliegue progresivo con Argo Rollouts
 
 Repositorio de los talleres de Kubernetes sobre un clúster local de **minikube** (perfil `taller`).
 
 | Taller | Contenido | Informe |
 |---|---|---|
+| **3. Despliegue progresivo con Argo Rollouts** | Rollouts Canary (pasos de 20 %, pausas y promoción manual) y Blue-Green gestionados por Argo CD, con falla simulada y rollback | [PDF](Informe_Tarea_Argo_Rollouts.pdf) · [Word](Informe_Tarea_Argo_Rollouts.docx) |
 | **2. GitOps con Argo CD** | Aplicación web con Deployment, Service NodePort y HPA, desplegada y sincronizada automáticamente por Argo CD desde este repositorio | [PDF](Informe_Tarea_ArgoCD_GitOps.pdf) · [Word](Informe_Tarea_ArgoCD_GitOps.docx) |
 | **1. Grafana con Deployment y ReplicaSet** | Grafana con 3 réplicas, Service NodePort, autorreparación, escalado, rolling update y rollback | [PDF](Informe_Tarea_K8s_Grafana.pdf) · [Word](Informe_Tarea_K8s_Grafana.docx) |
 
@@ -12,13 +13,19 @@ Repositorio de los talleres de Kubernetes sobre un clúster local de **minikube*
 ```
 .
 ├── gitops/
-│   └── webapp/                      # Ruta que sincroniza Argo CD (fuente de verdad)
-│       ├── deployment.yml           # Deployment: 2 réplicas, requests/limits, puerto 80
-│       ├── service.yml              # Service NodePort 30080
-│       └── hpa.yml                  # HPA: 2 a 5 réplicas, objetivo CPU 50 %
+│   ├── webapp/                      # Taller 2: ruta que sincroniza Argo CD (fuente de verdad)
+│   │   ├── deployment.yml           # Deployment: 2 réplicas, requests/limits, puerto 80
+│   │   ├── service.yml              # Service NodePort 30080
+│   │   └── hpa.yml                  # HPA: 2 a 5 réplicas, objetivo CPU 50 %
+│   └── rollouts/                    # Taller 3
+│       ├── canary/                  # Rollout Canary (5 réplicas) + Services 30090 / 30091
+│       └── bluegreen/               # Rollout Blue-Green (3 réplicas) + Services 30092 / 30093
 ├── argocd/
-│   ├── application.yml              # Application de Argo CD con Automated Sync
-│   └── load-generator.yml           # Generador de carga para probar el HPA (fuera de GitOps)
+│   ├── application.yml              # Taller 2: Application de Argo CD con Automated Sync
+│   ├── load-generator.yml           # Generador de carga para probar el HPA (fuera de GitOps)
+│   ├── application-rollouts-canary.yml     # Taller 3: Application del Canary
+│   ├── application-rollouts-bluegreen.yml  # Taller 3: Application del Blue-Green
+│   └── traffic-meter.yml            # Pod para medir qué versión responde (fuera de GitOps)
 ├── grafana/                         # Taller 1: manifiestos de Grafana
 │   ├── 00-namespace.yml ... 04-grafana-service.yml
 │   └── 05-replicaset-demo.yml
@@ -26,10 +33,171 @@ Repositorio de los talleres de Kubernetes sobre un clúster local de **minikube*
 │   └── first_pod_nginx.yml          # Pod de nginx visto en clase (punto de partida)
 ├── evidencias/
 │   ├── argocd/                      # Taller 2: salidas reales de kubectl de cada prueba
-│   ├── capturas/                    # Capturas de ambos talleres (01-11 taller 1, 12-33 taller 2)
+│   ├── rollouts/                    # Taller 3: salidas reales de kubectl de cada prueba
+│   ├── capturas/                    # Capturas (01-11 taller 1, 12-33 taller 2, 34-81 taller 3)
 │   └── 01-*.txt ... 07-*.txt        # Taller 1: salidas reales de kubectl
+├── Informe_Tarea_Argo_Rollouts.docx / .pdf
 ├── Informe_Tarea_ArgoCD_GitOps.docx / .pdf
 └── Informe_Tarea_K8s_Grafana.docx / .pdf
+```
+
+---
+
+# Taller 3: Despliegue progresivo con Argo Rollouts (Canary y Blue-Green)
+
+Se reemplaza el Deployment por un **Rollout** de Argo Rollouts para publicar versiones nuevas de forma gradual. Hay dos aplicaciones, cada una gestionada por Argo CD desde este repositorio:
+
+- **Canary**: el tráfico hacia la versión nueva sube en pasos de 20 %, con pausas y promoción manual.
+- **Blue-Green**: la versión nueva se publica en un Service de vista previa y se promueve a mano.
+
+Para el rollback se simula una versión defectuosa.
+
+![Gráfico de tráfico hacia v2 en cada paso del Canary](evidencias/capturas/53-grafico-trafico-canary.png)
+
+| Elemento | Valor |
+|---|---|
+| Argo Rollouts | v1.10.2 (controlador en `argo-rollouts`, plugin `kubectl-argo-rollouts`) |
+| Argo CD | v3.6.4, Applications `rollouts-canary` y `rollouts-bluegreen` con `prune` + `selfHeal` |
+| Imágenes | v1 `argoproj/rollouts-demo:blue`, v2 `:green`, v3 defectuosa `:bad-red` |
+| Canary | `webapp-canary`, 5 réplicas, pasos 20 → pausa manual → 40 → 2 min → 60 → 2 min → 80 → pausa manual → 100 % |
+| Services Canary | `webapp-canary` (NodePort 30090, todo el tráfico) y `webapp-canary-preview` (30091, solo la versión nueva) |
+| Blue-Green | `webapp-bluegreen`, 3 réplicas, `autoPromotionEnabled: false`, `scaleDownDelaySeconds: 300` |
+| Services Blue-Green | `webapp-bluegreen-active` (30092) y `webapp-bluegreen-preview` (30093) |
+
+## Cómo se cumplen las condiciones de la tarea
+
+| Condición | Dónde se cumple |
+|---|---|
+| Rollout en lugar de Deployment | `kind: Rollout` en [canary/rollout.yml](gitops/rollouts/canary/rollout.yml) y [bluegreen/rollout.yml](gitops/rollouts/bluegreen/rollout.yml) |
+| Canary con incrementos de 20 % | `setWeight` 20, 40, 60 y 80, y después 100 %. Con 5 réplicas, cada 20 % equivale a 1 Pod |
+| Pausas entre etapas | Un paso `pause` después de cada `setWeight` |
+| Duración que permite validar | `pause: {}` en 20 % y 80 % (indefinida, hasta validar) y `pause: {duration: 2m}` en 40 % y 60 % |
+| Imágenes distintas para v1 y v2 | `rollouts-demo:blue` y `rollouts-demo:green` |
+| Promoción manual | `kubectl argo rollouts promote` en Canary y `autoPromotionEnabled: false` en Blue-Green |
+| Rollback | `abort` ante la v3 defectuosa y `git revert` (GitOps) en Canary y Blue-Green |
+
+## Cómo ejecutar el taller 3
+
+Requisitos: los del taller 2 (clúster `taller` y Argo CD instalados) y el plugin [`kubectl-argo-rollouts`](https://github.com/argoproj/argo-rollouts/releases/tag/v1.10.2) v1.10.2 en el `PATH`.
+
+### 1. Instalar Argo Rollouts
+
+```bash
+kubectl create namespace argo-rollouts
+```
+
+```bash
+kubectl apply -n argo-rollouts --server-side --force-conflicts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.10.2/install.yaml
+```
+
+### 2. Crear las aplicaciones en Argo CD (una sola vez)
+
+```bash
+kubectl apply -f argocd/application-rollouts-canary.yml -f argocd/application-rollouts-bluegreen.yml
+```
+
+```bash
+kubectl argo rollouts get rollout webapp-canary -n rollouts-canary
+```
+
+### 3. Observar el despliegue
+
+Dashboard de Argo Rollouts (dejar la terminal abierta y entrar a `http://127.0.0.1:3100`):
+
+```bash
+kubectl argo rollouts dashboard --port 3100
+```
+
+Para abrir la aplicación o su vista previa en el navegador:
+
+```bash
+minikube service webapp-canary -n rollouts-canary -p taller
+```
+
+```bash
+minikube service webapp-canary-preview -n rollouts-canary -p taller
+```
+
+Para medir qué versión responde, se usa un Pod que hace 100 peticiones con conexiones nuevas. El navegador reutiliza la conexión y se queda pegado a un solo Pod, por eso no sirve para medir.
+
+```bash
+kubectl apply -f argocd/traffic-meter.yml
+```
+
+```bash
+kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-canary/color 2>/dev/null || printf error; echo; done | sort | uniq -c'
+```
+
+### 4. Canary: publicar v2 y promover
+
+Cambiar la imagen en `gitops/rollouts/canary/rollout.yml` a `argoproj/rollouts-demo:green`, hacer commit y push. Argo CD lo sincroniza y el Rollout queda en pausa en 20 %. Validar y promover en cada pausa manual:
+
+```bash
+kubectl argo rollouts promote webapp-canary -n rollouts-canary
+```
+
+Los pasos 40 % y 60 % avanzan solos después de 2 minutos.
+
+### 5. Simular una falla y hacer rollback
+
+Publicar `argoproj/rollouts-demo:bad-red` (commit y push). En el paso de 20 % aparecen errores HTTP 500. Para cortar el tráfico hacia la versión defectuosa:
+
+```bash
+kubectl argo rollouts abort webapp-canary -n rollouts-canary
+```
+
+Después, devolver Git a la versión buena para que el estado deseado coincida con el clúster:
+
+```bash
+git revert --no-edit HEAD
+```
+
+```bash
+git push
+```
+
+### 6. Blue-Green
+
+Cambiar la imagen de `gitops/rollouts/bluegreen/rollout.yml` a `:green`, hacer commit y push, y revisar la vista previa (`webapp-bluegreen-preview`). Luego promover:
+
+```bash
+kubectl argo rollouts promote webapp-bluegreen -n rollouts-bluegreen
+```
+
+El rollback se hace con `git revert` y `git push`. Durante los 300 s de `scaleDownDelaySeconds` los Pods de v1 siguen vivos, así que el Service activo vuelve a v1 en unos segundos.
+
+> **Nota (Windows con Norton 360):** la protección *Web segura* intercepta el TLS hacia `127.0.0.1` y `kubectl` falla con `x509: certificate signed by unknown authority`. Se soluciona agregando una exclusión para `127.0.0.1` en Norton. Por eso todas las URL usan `127.0.0.1` en lugar de `localhost`.
+
+## Pruebas realizadas (taller 3)
+
+Las salidas completas están en [`evidencias/rollouts/`](evidencias/rollouts/) y las capturas en [`evidencias/capturas/`](evidencias/capturas/) (34 a 81).
+
+| # | Prueba | Resultado | Evidencia |
+|---|---|---|---|
+| 1 | Entorno e instalación | Argo Rollouts v1.10.2, 5 CRD y controlador `Running` | [34](evidencias/rollouts/34-entorno-y-herramientas.txt), [35](evidencias/rollouts/35-argo-rollouts-instalacion.txt) |
+| 2 | Applications y v1 | Ambas `Synced`/`Healthy` en `e168f53`, con v1 (`blue`) desplegada | [36](evidencias/rollouts/36-argocd-applications.txt), [37](evidencias/rollouts/37-v1-desplegada.txt), capturas 38–41 |
+| 3 | Canary 20 % | Commit `8ff42f6`. Pausa manual, 78 respuestas blue / 22 green; la vista previa responde 100 % green | [42](evidencias/rollouts/42-canary-commit-v2.txt), [43](evidencias/rollouts/43-canary-paso-20.txt), capturas 44–47 |
+| 4 | Promoción 40 % → 60 % | `promote`: 66/34; el paso a 60 % fue automático tras 2 min: 43/57 | [48](evidencias/rollouts/48-canary-promote-40.txt), [50](evidencias/rollouts/50-canary-pausa-automatica-60.txt) |
+| 5 | 80 % y 100 % | Pausa manual en 80 % (26/74); la promoción final deja 100 % green y `Healthy` | [51](evidencias/rollouts/51-canary-paso-80.txt), [54](evidencias/rollouts/54-canary-promocion-final.txt), capturas 52–57 |
+| 6 | Falla simulada (v3) | Commit `63fab4d` con `bad-red`: la vista previa devuelve 81 % de errores HTTP 500 | [58](evidencias/rollouts/58-canary-commit-v3-defectuosa.txt), [59](evidencias/rollouts/59-canary-falla-detectada.txt), capturas 60–61 |
+| 7 | Rollback con `abort` | El tráfico vuelve 100 % a v2 y el Rollout queda `Degraded` (`RolloutAborted`) | [62](evidencias/rollouts/62-canary-rollback-abort.txt), capturas 63–64 |
+| 8 | Rollback GitOps | `git revert` `664bd34`: `Healthy`, reutiliza el ReplicaSet de v2 sin crear Pods nuevos | [65](evidencias/rollouts/65-canary-git-revert.txt), capturas 66–67 |
+| 9 | Blue-Green | Commit `9ad86cb`: activo 100 % blue y vista previa 100 % green; tras `promote`, activo 100 % green | [68](evidencias/rollouts/68-bluegreen-commit-v2.txt), [69](evidencias/rollouts/69-bluegreen-vista-previa.txt), [74](evidencias/rollouts/74-bluegreen-promocion.txt), capturas 70–76 |
+| 10 | Rollback Blue-Green | `git revert` `7dfd104`: el activo vuelve a blue en unos 5 s | [77](evidencias/rollouts/77-bluegreen-rollback.txt), capturas 78–80 |
+| 11 | `undo` imperativo vs `selfHeal` | Argo CD revierte el `undo` manual en menos de 15 s, porque Git es la fuente de verdad | [81](evidencias/rollouts/81-undo-imperativo-vs-selfheal.txt) |
+
+## Limpieza del taller 3
+
+```bash
+kubectl delete -f argocd/traffic-meter.yml
+```
+
+```bash
+kubectl delete -f argocd/application-rollouts-canary.yml -f argocd/application-rollouts-bluegreen.yml
+```
+
+```bash
+kubectl delete namespace argo-rollouts
 ```
 
 ---

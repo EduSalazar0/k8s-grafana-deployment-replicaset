@@ -5,7 +5,7 @@
 #
 # Uso:
 #   kubectl apply -f argocd/traffic-meter.yml
-#   kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-canary/color 2>/dev/null || echo "\"error\""; echo; done | sort | uniq -c'
+#   kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-canary/color 2>/dev/null || printf error; echo; done | sort | uniq -c'
 # Quitar:
 #   kubectl delete -f argocd/traffic-meter.yml
 apiVersion: v1

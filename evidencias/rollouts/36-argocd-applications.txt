@@ -1,0 +1,31 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> git log --oneline -2
+e168f53 Manifiestos de Argo Rollouts: estrategias Canary y Blue-Green con promocion manual
+3a676a3 Informe tecnico del taller GitOps con Argo CD y README con guia de ejecucion
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl apply -f argocd/application-rollouts-canary.yml -f argocd/application-rollouts-bluegreen.yml
+application.argoproj.io/rollouts-canary created
+application.argoproj.io/rollouts-bluegreen created
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd get applications.argoproj.io -o wide
+NAME                 SYNC STATUS   HEALTH STATUS   REVISION                                   PROJECT
+rollouts-bluegreen   Synced        Healthy         e168f53590a9dadf74fc72b7d8fca018d9f8980a   default
+rollouts-canary      Synced        Healthy         e168f53590a9dadf74fc72b7d8fca018d9f8980a   default
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-canary get rollout,rs,svc
+NAME                                DESIRED   CURRENT   UP-TO-DATE   AVAILABLE   AGE
+rollout.argoproj.io/webapp-canary   5         5         5            5           25s
+
+NAME                                       DESIRED   CURRENT   READY   AGE
+replicaset.apps/webapp-canary-57c5d5cb9f   5         5         5       25s
+
+NAME                            TYPE       CLUSTER-IP       EXTERNAL-IP   PORT(S)        AGE
+service/webapp-canary           NodePort   10.108.231.127   <none>        80:30090/TCP   25s
+service/webapp-canary-preview   NodePort   10.108.106.191   <none>        80:30091/TCP   25s
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-bluegreen get rollout,rs,svc
+NAME                                   DESIRED   CURRENT   UP-TO-DATE   AVAILABLE   AGE
+rollout.argoproj.io/webapp-bluegreen   3         3         3            3           25s
+
+NAME                                          DESIRED   CURRENT   READY   AGE
+replicaset.apps/webapp-bluegreen-6b8b8bfd8d   3         3         3       25s
+
+NAME                               TYPE       CLUSTER-IP       EXTERNAL-IP   PORT(S)        AGE
+service/webapp-bluegreen-active    NodePort   10.110.248.154   <none>        80:30092/TCP   25s
+service/webapp-bluegreen-preview   NodePort   10.106.8.253     <none>        80:30093/TCP   25s
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

@@ -1,0 +1,12 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts undo webapp-bluegreen -n rollouts-bluegreen
+rollout 'webapp-bluegreen' undo
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-bluegreen get rollout webapp-bluegreen -o jsonpath="Imagen en el cluster: {.spec.template.spec.containers[0].image}{'\n'}"
+Imagen en el cluster: argoproj/rollouts-demo:green
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-bluegreen get rollout webapp-bluegreen -o jsonpath="Imagen en el cluster: {.spec.template.spec.containers[0].image}{'\n'}"
+Imagen en el cluster: argoproj/rollouts-demo:blue
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd get applications.argoproj.io rollouts-bluegreen -o jsonpath="Ultima sync: {.status.operationState.startedAt}  inicio: {.status.operationState.operation.initiatedBy}  resultado: {.status.operationState.message}{'\n'}"
+Ultima sync: 2026-12-05T21:09:10Z  inicio: {"automated":true}  resultado: successfully synced (all tasks run)
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd get applications.argoproj.io rollouts-bluegreen -o wide
+NAME                 SYNC STATUS   HEALTH STATUS   REVISION                                   PROJECT
+rollouts-bluegreen   Synced        Healthy         7dfd104eca5a5d0710afeabc5b4589c8e7e90133   default
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

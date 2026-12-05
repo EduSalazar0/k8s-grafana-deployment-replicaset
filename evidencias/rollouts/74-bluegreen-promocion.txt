@@ -1,0 +1,35 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts promote webapp-bluegreen -n rollouts-bluegreen
+rollout 'webapp-bluegreen' promoted
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts get rollout webapp-bluegreen -n rollouts-bluegreen
+Name:            webapp-bluegreen
+Namespace:       rollouts-bluegreen
+Status:          ✔ Healthy
+Strategy:        BlueGreen
+Images:          argoproj/rollouts-demo:blue
+                 argoproj/rollouts-demo:green (stable, active)
+Replicas:
+  Desired:       3
+  Current:       6
+  Updated:       3
+  Ready:         3
+  Available:     3
+
+NAME                                          KIND        STATUS     AGE  INFO
+⟳ webapp-bluegreen                            Rollout     ✔ Healthy  17m  
+├──# revision:2                                                           
+│  └──⧉ webapp-bluegreen-68cd79cf9            ReplicaSet  ✔ Healthy  93s  stable,active
+│     ├──□ webapp-bluegreen-68cd79cf9-5lm9b   Pod         ✔ Running  93s  ready:1/1
+│     ├──□ webapp-bluegreen-68cd79cf9-745ll   Pod         ✔ Running  93s  ready:1/1
+│     └──□ webapp-bluegreen-68cd79cf9-b4fsc   Pod         ✔ Running  93s  ready:1/1
+└──# revision:1                                                           
+   └──⧉ webapp-bluegreen-6b8b8bfd8d           ReplicaSet  ✔ Healthy  17m  delay:4m53s
+      ├──□ webapp-bluegreen-6b8b8bfd8d-csngq  Pod         ✔ Running  17m  ready:1/1
+      ├──□ webapp-bluegreen-6b8b8bfd8d-pnjx7  Pod         ✔ Running  17m  ready:1/1
+      └──□ webapp-bluegreen-6b8b8bfd8d-s56dm  Pod         ✔ Running  17m  ready:1/1
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-bluegreen get svc -o custom-columns=SERVICE:.metadata.name,SELECTOR:.spec.selector
+SERVICE                    SELECTOR
+webapp-bluegreen-active    map[app:webapp-bluegreen rollouts-pod-template-hash:68cd79cf9]
+webapp-bluegreen-preview   map[app:webapp-bluegreen rollouts-pod-template-hash:68cd79cf9]
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-bluegreen-active.rollouts-bluegreen/color 2>/dev/null || printf error; echo; done | sort | uniq -c'
+    100 "green"
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 

@@ -1,0 +1,39 @@
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n argocd get applications.argoproj.io rollouts-bluegreen -o wide
+NAME                 SYNC STATUS   HEALTH STATUS   REVISION                                   PROJECT
+rollouts-bluegreen   Synced        Suspended       9ad86cb1a8b100e2e953a0479eeb1d2c3200cba1   default
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl argo rollouts get rollout webapp-bluegreen -n rollouts-bluegreen
+Name:            webapp-bluegreen
+Namespace:       rollouts-bluegreen
+Status:          ॥ Paused
+Message:         BlueGreenPause
+Strategy:        BlueGreen
+Images:          argoproj/rollouts-demo:blue (stable, active)
+                 argoproj/rollouts-demo:green (preview)
+Replicas:
+  Desired:       3
+  Current:       6
+  Updated:       3
+  Ready:         3
+  Available:     3
+
+NAME                                          KIND        STATUS     AGE  INFO
+⟳ webapp-bluegreen                            Rollout     ॥ Paused   16m  
+├──# revision:2                                                           
+│  └──⧉ webapp-bluegreen-68cd79cf9            ReplicaSet  ✔ Healthy  18s  preview
+│     ├──□ webapp-bluegreen-68cd79cf9-5lm9b   Pod         ✔ Running  18s  ready:1/1
+│     ├──□ webapp-bluegreen-68cd79cf9-745ll   Pod         ✔ Running  18s  ready:1/1
+│     └──□ webapp-bluegreen-68cd79cf9-b4fsc   Pod         ✔ Running  18s  ready:1/1
+└──# revision:1                                                           
+   └──⧉ webapp-bluegreen-6b8b8bfd8d           ReplicaSet  ✔ Healthy  16m  stable,active
+      ├──□ webapp-bluegreen-6b8b8bfd8d-csngq  Pod         ✔ Running  16m  ready:1/1
+      ├──□ webapp-bluegreen-6b8b8bfd8d-pnjx7  Pod         ✔ Running  16m  ready:1/1
+      └──□ webapp-bluegreen-6b8b8bfd8d-s56dm  Pod         ✔ Running  16m  ready:1/1
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-bluegreen get svc -o custom-columns=SERVICE:.metadata.name,SELECTOR:.spec.selector
+SERVICE                    SELECTOR
+webapp-bluegreen-active    map[app:webapp-bluegreen rollouts-pod-template-hash:6b8b8bfd8d]
+webapp-bluegreen-preview   map[app:webapp-bluegreen rollouts-pod-template-hash:68cd79cf9]
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-bluegreen-active.rollouts-bluegreen/color 2>/dev/null || printf error; echo; done | sort | uniq -c'
+    100 "blue"
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-bluegreen-preview.rollouts-bluegreen/color 2>/dev/null || printf error; echo; done | sort | uniq -c'
+    100 "green"
+PS C:\Proyectos\GitOps\k8s-grafana-deployment-replicaset> 
