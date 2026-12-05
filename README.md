@@ -168,6 +168,32 @@ El rollback se hace con `git revert` y `git push`. Durante los 300 s de `scaleDo
 
 > **Nota (Windows con Norton 360):** la protección *Web segura* intercepta el TLS hacia `127.0.0.1` y `kubectl` falla con `x509: certificate signed by unknown authority`. Se soluciona agregando una exclusión para `127.0.0.1` en Norton. Por eso todas las URL usan `127.0.0.1` en lugar de `localhost`.
 
+## Guía de la interfaz
+
+Las dos interfaces son las oficiales del proyecto Argo; el informe (Anexo C) las explica con más detalle.
+
+**Dashboard de Argo Rollouts** (`http://127.0.0.1:3100`)
+
+| Elemento | Qué hace |
+|---|---|
+| Contadores de arriba (círculo, ✕, pausa, ✓), ★ y ❗ | Son **filtros** de la lista por estado, favoritos o "requiere atención". No ejecutan acciones; por eso solo cambia la URL. |
+| **Promote** | Libera la pausa actual (Canary) o cambia el Service activo a la versión nueva (Blue-Green). Solo se habilita con el Rollout en *Paused*. |
+| **Promote-Full** | Salta los pasos restantes y va directo al 100 %. |
+| **Abort** | Devuelve todo el tráfico a la versión estable. El Rollout queda *Degraded* hasta hacer `git revert`. |
+| **Restart** | Recrea los Pods uno a uno con la misma versión; no cambia nada visible en la aplicación. |
+| Etiquetas *stable*, *canary*, *active*, *preview* | Indican el papel de cada revisión. No son botones. |
+| **Rollback** en una revisión | Cambia la imagen solo en el clúster. Como Argo CD tiene `selfHeal`, Git se vuelve a imponer en segundos y aparece una revisión nueva. En GitOps el rollback correcto es `git revert`. |
+| Números de revisión con saltos | Una revisión reutilizada (por ejemplo, tras `git revert`) recibe un número nuevo. |
+
+**Aplicación de demostración** (`minikube service webapp-canary ...`)
+
+| Elemento | Qué hace |
+|---|---|
+| Cuadrícula y barras | Cada cuadro es una respuesta con el color de la versión que respondió; el borde rojo es un error 500. Las barras muestran la proporción por versión. |
+| Cuadros de color junto a COLOR | Versiones que han respondido; al pulsar una, los deslizadores se aplican a esa versión. |
+| ERROR y LATENCY | Simulan fallas: errores 500 o retraso en la versión seleccionada. Con latencia alta la cuadrícula casi no se llena. Al recargar la página vuelven a 0. |
+| START y STOP | Inician o detienen las peticiones. La página también se detiene al cambiar de pestaña y arranca al volver. **Limitación de la app oficial:** pulsar START cuando ya está en marcha crea un segundo ciclo que STOP no detiene; se corrige recargando la página. |
+
 ## Pruebas realizadas (taller 3)
 
 Las salidas completas están en [`evidencias/rollouts/`](evidencias/rollouts/) y las capturas en [`evidencias/capturas/`](evidencias/capturas/) (34 a 81).
