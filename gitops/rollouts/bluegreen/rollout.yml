@@ -28,7 +28,7 @@ spec:
       containers:
         - name: webapp
           # v1 = blue, v2 = green. Cambiar esta línea en Git crea el entorno de vista previa.
-          image: argoproj/rollouts-demo:blue
+          image: argoproj/rollouts-demo:green
           ports:
             - name: http
               containerPort: 8080
