@@ -1,0 +1,66 @@
+# Rollout con estrategia Canary (reemplaza al Deployment).
+# Este archivo NO se aplica a mano: Argo CD lo lee desde GitHub (rama main,
+# carpeta gitops/rollouts/canary) y Argo Rollouts controla el avance gradual.
+#
+# Con 5 réplicas y sin service mesh, cada 20 % equivale a 1 Pod de la versión
+# nueva: el Service reparte el tráfico entre todos los Pods, así que el peso del
+# canary es la proporción de Pods nuevos (20 % → 1 de 5, 40 % → 2 de 5, ...).
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: webapp-canary
+  namespace: rollouts-canary
+  labels:
+    app: webapp-canary
+    app.kubernetes.io/name: webapp-canary
+    app.kubernetes.io/part-of: tarea-argo-rollouts
+spec:
+  replicas: 5
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: webapp-canary
+  template:
+    metadata:
+      labels:
+        app: webapp-canary
+    spec:
+      containers:
+        - name: webapp
+          # v1 = blue, v2 = green. Cambiar esta línea en Git inicia un despliegue progresivo.
+          image: argoproj/rollouts-demo:blue
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          readinessProbe:         # Contra "/" (página estática), no contra /color, para que
+            httpGet:              # una versión defectuosa reciba tráfico y el error sea visible
+              path: /
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+  strategy:
+    canary:
+      # Service que solo apunta a los Pods de la versión nueva: permite validar
+      # el canary por separado antes de promoverlo.
+      canaryService: webapp-canary-preview
+      maxSurge: 1
+      maxUnavailable: 0           # Nunca baja de 5 Pods disponibles
+      steps:
+        - setWeight: 20           # 1 de 5 Pods con la versión nueva
+        - pause: {}               # Pausa indefinida: validación y promoción MANUAL
+        - setWeight: 40           # 2 de 5
+        - pause: {duration: 2m}   # Ventana de observación de 2 minutos
+        - setWeight: 60           # 3 de 5
+        - pause: {duration: 2m}   # Ventana de observación de 2 minutos
+        - setWeight: 80           # 4 de 5
+        - pause: {}               # Última compuerta MANUAL antes del 100 %
+        # Al terminar los pasos el Rollout pasa al 100 % (5 de 5) y la versión
+        # nueva queda como estable.

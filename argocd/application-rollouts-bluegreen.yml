@@ -1,0 +1,24 @@
+# Application de Argo CD para el Rollout Blue-Green.
+# Se aplica una sola vez:  kubectl apply -f argocd/application-rollouts-bluegreen.yml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rollouts-bluegreen
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/background
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/EduSalazar0/k8s-grafana-deployment-replicaset.git
+    targetRevision: main
+    path: gitops/rollouts/bluegreen
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rollouts-bluegreen
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

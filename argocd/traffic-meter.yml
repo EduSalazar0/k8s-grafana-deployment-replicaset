@@ -1,0 +1,29 @@
+# Medidor de tráfico (NO forma parte de las apps de Argo CD).
+# Pod con busybox desde el que se envían peticiones a los Services y se cuenta
+# qué versión (color) respondió cada una. Cada wget abre una conexión nueva, así
+# el Service reparte las peticiones entre todos los Pods.
+#
+# Uso:
+#   kubectl apply -f argocd/traffic-meter.yml
+#   kubectl -n rollouts-canary exec traffic-meter -- sh -c 'for i in $(seq 100); do wget -q -T 2 -O - http://webapp-canary/color 2>/dev/null || echo "\"error\""; echo; done | sort | uniq -c'
+# Quitar:
+#   kubectl delete -f argocd/traffic-meter.yml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: traffic-meter
+  namespace: rollouts-canary
+  labels:
+    app: traffic-meter
+spec:
+  containers:
+    - name: busybox
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep infinity"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 8Mi
+        limits:
+          cpu: 100m
+          memory: 16Mi

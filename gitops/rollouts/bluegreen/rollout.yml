@@ -1,0 +1,55 @@
+# Rollout con estrategia Blue-Green (reemplaza al Deployment).
+# Argo CD lo sincroniza desde gitops/rollouts/bluegreen.
+#
+# Funcionamiento: la versión nueva (green) se levanta completa junto a la
+# actual (blue) y solo recibe tráfico por el Service de vista previa. Cuando se
+# promueve manualmente, el Service activo cambia de golpe a la versión nueva;
+# la anterior se mantiene encendida unos minutos para poder volver al instante.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: webapp-bluegreen
+  namespace: rollouts-bluegreen
+  labels:
+    app: webapp-bluegreen
+    app.kubernetes.io/name: webapp-bluegreen
+    app.kubernetes.io/part-of: tarea-argo-rollouts
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: webapp-bluegreen
+  template:
+    metadata:
+      labels:
+        app: webapp-bluegreen
+    spec:
+      containers:
+        - name: webapp
+          # v1 = blue, v2 = green. Cambiar esta línea en Git crea el entorno de vista previa.
+          image: argoproj/rollouts-demo:blue
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+  strategy:
+    blueGreen:
+      activeService: webapp-bluegreen-active    # Tráfico de los usuarios
+      previewService: webapp-bluegreen-preview  # Solo para validar la versión nueva
+      autoPromotionEnabled: false               # Promoción MANUAL obligatoria
+      scaleDownDelaySeconds: 300                # La versión anterior sigue 5 min encendida
+                                                # tras la promoción (rollback inmediato)

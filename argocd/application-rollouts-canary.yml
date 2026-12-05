@@ -1,0 +1,31 @@
+# Application de Argo CD para el Rollout Canary.
+# Se aplica una sola vez:  kubectl apply -f argocd/application-rollouts-canary.yml
+# Argo CD sincroniza gitops/rollouts/canary; Argo Rollouts hace el avance gradual.
+#
+# Reparto de responsabilidades:
+#   - Git / Argo CD: QUÉ versión debe correr (la imagen declarada en rollout.yml).
+#   - Argo Rollouts: CÓMO llega esa versión (pasos de 20 %, pausas y promoción).
+# promote y abort solo cambian el estado (status) del Rollout, no su spec, por
+# eso no chocan con selfHeal. El rollback definitivo se hace con git revert.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rollouts-canary
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/background
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/EduSalazar0/k8s-grafana-deployment-replicaset.git
+    targetRevision: main
+    path: gitops/rollouts/canary
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rollouts-canary
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
