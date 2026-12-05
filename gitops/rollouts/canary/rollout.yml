@@ -28,7 +28,7 @@ spec:
       containers:
         - name: webapp
           # v1 = blue, v2 = green. Cambiar esta línea en Git inicia un despliegue progresivo.
-          image: argoproj/rollouts-demo:green
+          image: argoproj/rollouts-demo:yellow
           ports:
             - name: http
               containerPort: 8080
